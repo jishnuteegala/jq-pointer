@@ -10,7 +10,7 @@
 //   node drive.mjs text <selector>               print innerText of first match
 //   node drive.mjs shot <file.png>               screenshot
 //   node drive.mjs aria <file.txt>               accessibility-tree dump
-//   node drive.mjs open <path>                   navigate a new tab to a path
+//   node drive.mjs open <path>                   navigate the live tab to a path
 //   node drive.mjs eval <js-body>                run async body with {page}
 
 import { spawn } from "node:child_process";
@@ -119,7 +119,8 @@ const main = async () => {
     case "fill": {
       const { browser, page } = await connect();
       const value = args[1].startsWith("@") ? readFileSync(args[1].slice(1), "utf8") : args[1];
-      await locator(page, args[0]).fill(value, { timeout: 10000 });
+      const timeout = value.length > 1024 * 1024 ? 60000 : 10000;
+      await locator(page, args[0]).fill(value, { timeout });
       await browser.close();
       break;
     }
