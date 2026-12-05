@@ -112,4 +112,5 @@ The scratch `PW_DIR` itself is disposable after evidence is copied wherever the 
 `helpers/drive.mjs` - the `pw-jqp` control script.
 No repo dependencies; it loads `playwright-core` from the caller's cwd via `createRequire`, so it must run from the bootstrap dir (`cd "$PW_DIR"`).
 Commands: `launch <url> <evidence-dir>`, `stop`, `click <selector>`, `clickrow <label> [occurrence]` (click a `.tree-row` by its exact `.tree-label` text - the reliable handle for selecting nodes), `fill <selector> <value|@file>`, `press <key>`, `text <selector>`, `shot <file.png>`, `aria <file.txt>`, `eval <js-body>`, `open <path>` (navigate the live tab).
+`fill` keeps the 10s action timeout for ordinary input and extends it to 60s for payloads over 1MiB, which the ~10MB cap recipe needs on Windows CDP.
 It exits non-zero with the failing selector/action on stderr when a step cannot complete, so a broken drive leaves readable state.

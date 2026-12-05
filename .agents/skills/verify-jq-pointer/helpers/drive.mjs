@@ -119,7 +119,8 @@ const main = async () => {
     case "fill": {
       const { browser, page } = await connect();
       const value = args[1].startsWith("@") ? readFileSync(args[1].slice(1), "utf8") : args[1];
-      await locator(page, args[0]).fill(value, { timeout: 10000 });
+      const timeout = value.length > 1024 * 1024 ? 60000 : 10000;
+      await locator(page, args[0]).fill(value, { timeout });
       await browser.close();
       break;
     }

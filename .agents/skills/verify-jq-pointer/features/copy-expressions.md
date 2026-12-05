@@ -28,7 +28,7 @@ Preconditions:
 - **Per-line copy.** `node "$HELPER" click 'role=button[name="Copy per-line"]'` then the read-back eval with `name=\"Copy per-line\"` substituted for `Copy` - clipboard is `jq '.items[0].name'` (quoted invocation).
 - **Slurped copy.** `node "$HELPER" click 'role=button[name="Copy slurped"]'` then the read-back eval with `name=\"Copy slurped\"` substituted - clipboard is `jq -s '.[].items[0].name'` (the expression re-rooted for the slurped array).
 - **State decay.** Wait ~2.5s via `node "$HELPER" eval "await page.waitForTimeout(2500)"` - the button label reverts from `Copied` to its copy verb. `Copied` also reverts instantly on document/selection mutations (new input, row click, record change, chip remove/widen/clear); typing in the highlight filter does not clear it.
-- **Proof.** `node "$HELPER" shot "$EVIDENCE_DIR/copy-copied.png"` while `Copied` is showing, plus the `eval` outputs appended to `proof.txt`.
+- **Proof.** Capture the clipboard read-back, `Copied` label/class, and screenshot inside the same `eval` as the click when proving the transient state; append the `eval` outputs to `proof.txt`. A later `node "$HELPER" shot` command often misses the ~2s `Copied` window because every `pw-jqp` command pays a fresh CDP connection cost.
 
 ## Gotchas
 
