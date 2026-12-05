@@ -46,3 +46,4 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [NDJSON records](./ndjson-records.md) covers record detection, navigation between records, and bad-line notes.
 - [Filter highlighting](./filter-highlight.md) covers matching-node highlight, empty match, unsupported filters, and runtime errors.
 - [Input errors](./input-errors.md) covers invalid JSON alerts, the ~10MB cap, and the empty-input state.
+- [Released surfaces](./released-surfaces.md) covers the static `/design-system/` and `/llms.txt` routes.
