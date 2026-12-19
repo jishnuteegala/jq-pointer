@@ -6,7 +6,7 @@ Released surfaces are the real static routes outside the SPA: `/design-system/` 
 
 - `surface-design-system` renders the design-system heading, token swatches, and reusable primitives.
 - `surface-llms` serves `# jq-pointer` as the first line of `llms.txt`.
-- `surface-static` confirms both routes are ordinary released URLs on the same static server, not client-side fallbacks.
+- `surface-static` confirms both routes are directly addressable on the same served origin; a preview run proves they are emitted as released files rather than client-side fallbacks.
 
 ## How to get to it (user POV)
 
@@ -23,7 +23,8 @@ Preconditions:
 - **Design system.** `node "$HELPER" open http://localhost:4199/design-system/` - the page renders heading `jq-pointer design system`, 16 `.ds-swatch` swatches, and the `.items[].name` path primitive.
 - **Proof design.** `node "$HELPER" shot "$EVIDENCE_DIR/design-system.png"` and `node "$HELPER" aria "$EVIDENCE_DIR/design-system.aria.txt"`.
 - **llms.txt.** `node "$HELPER" open http://localhost:4199/llms.txt` then `node "$HELPER" eval "return (await page.locator('body').innerText()).split('\\n')[0]"` - the printed first line is `"# jq-pointer"`.
-- **Proof text.** Append the first-line output to `proof.txt`; the doctor's `curl` result is the plain-text fetch proof.
+- **Proof text.** Append the first-line output to `proof.txt`; the doctor's `curl` result proves direct-route content.
+  Inspect `Content-Type` with `curl -fsSI`, accepting `text/plain; charset=utf-8` on dev, or run against preview after `pnpm run build`, when the claim being proven is the released text file rather than dev middleware.
 
 ## Gotchas
 
