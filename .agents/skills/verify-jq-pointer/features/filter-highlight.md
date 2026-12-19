@@ -20,7 +20,7 @@ Filter highlighting lets a user paste a jq expression into the highlight box and
 Preconditions:
 
 - Baseline launch and doctor have passed.
-- Document loaded: `fill '#json-input' '{"items":[{"name":"a"},{"name":"b"}],"meta":{"version":1}}'` with `items` expanded so both `name` rows are visible.
+- Document loaded: `fill '#json-input' '{"items":[{"name":"a"},{"name":"b"}],"meta":{"version":1}}'`, then expand `items`, `[0]`, and `[1]` so both `name` rows are visible before matching (or rely on matched-ancestor auto-expansion).
 
 - **Match.** Fill the filter. `node "$HELPER" fill '#filter-input' '.items[].name'` - `#filter-status` reads `Highlighting 2 matching nodes.` and the two `name` rows show `tree-row-highlighted` / `aria-selected="true"`.
 - **Empty match.** `node "$HELPER" fill '#filter-input' '.items[].missing'` - status reads `No nodes match this filter.` and no row is highlighted.
