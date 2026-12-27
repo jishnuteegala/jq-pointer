@@ -8,13 +8,14 @@
 //   node drive.mjs fill <selector> <value|@file> fill input/textarea
 //   node drive.mjs press <key>                   keyboard key on focused element
 //   node drive.mjs text <selector>               print innerText of first match
+//   node drive.mjs wait <js-predicate>            wait until page predicate is true
 //   node drive.mjs shot <file.png>               screenshot
 //   node drive.mjs aria <file.txt>               accessibility-tree dump
 //   node drive.mjs open <path>                   navigate the live tab to a path
 //   node drive.mjs eval <js-body>                run async body with {page}
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,12 +27,54 @@ const CDP_PORT = 9223;
 const ENDPOINT = `http://127.0.0.1:${CDP_PORT}`;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const STATE_FILE = join(process.cwd(), "pw-state.json");
+const CONTROL_FILE = join(process.cwd(), "pw-keeper-stop");
 
 const [, , command, ...args] = process.argv;
 
 const fail = (message) => {
   console.error(`pw-jqp: ${message}`);
   process.exit(1);
+};
+
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+const endpointUp = async () => {
+  try {
+    const response = await fetch(`${ENDPOINT}/json/version`, { signal: AbortSignal.timeout(500) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+};
+
+const processRunning = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+};
+
+const waitForKeeperDown = async (pid, timeout) => {
+  const deadline = Date.now() + timeout;
+  while ((await endpointUp()) || processRunning(pid)) {
+    if (Date.now() > deadline) return false;
+    await pause(100);
+  }
+  return true;
+};
+
+const stopKeeper = async (pid, controlFile) => {
+  writeFileSync(controlFile, String(Date.now()));
+  if (!(await waitForKeeperDown(pid, 10000))) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {}
+    if (!(await waitForKeeperDown(pid, 5000))) return false;
+  }
+  rmSync(controlFile, { force: true });
+  return true;
 };
 
 const loadState = () => {
@@ -45,7 +88,7 @@ const connect = async () => {
   const context = browser.contexts()[0];
   const page = context?.pages()[0];
   if (page === undefined) fail("no page in the launched browser");
-  return { browser, page };
+  return { browser, page, state };
 };
 
 const locator = (page, selector) => {
@@ -64,43 +107,64 @@ const main = async () => {
       const [url, evidenceDir] = args;
       if (url === undefined || evidenceDir === undefined) fail("launch needs <url> <evidence-dir>");
       mkdirSync(evidenceDir, { recursive: true });
-      const keeper = spawn(process.execPath, [join(HERE, "keeper.mjs"), url, String(CDP_PORT)], {
-        detached: true,
-        stdio: "ignore",
-      });
+      rmSync(CONTROL_FILE, { force: true });
+      const keeper = spawn(
+        process.execPath,
+        [join(HERE, "keeper.mjs"), url, String(CDP_PORT), CONTROL_FILE],
+        {
+          detached: true,
+          stdio: "ignore",
+        },
+      );
       keeper.unref();
-      // Wait for the CDP endpoint to answer.
-      const deadline = Date.now() + 15000;
-      for (;;) {
-        try {
-          const probe = await chromium.connectOverCDP(ENDPOINT);
-          await probe.close();
-          break;
-        } catch (error) {
-          if (Date.now() > deadline) fail(`CDP endpoint never came up: ${error.message}`);
-          await new Promise((done) => setTimeout(done, 300));
+      let browser;
+      try {
+        const endpointDeadline = Date.now() + 15000;
+        while (!(await endpointUp())) {
+          if (Date.now() > endpointDeadline) throw new Error("CDP endpoint never came up");
+          await pause(300);
         }
+
+        let page;
+        const pageDeadline = Date.now() + 15000;
+        for (;;) {
+          browser = await chromium.connectOverCDP(ENDPOINT);
+          page = browser.contexts()[0]?.pages()[0];
+          if (page !== undefined) break;
+          await browser.close().catch(() => {});
+          browser = undefined;
+          if (Date.now() > pageDeadline) throw new Error("keeper exposed no page");
+          await pause(100);
+        }
+        await page.waitForURL(url, { timeout: 15000, waitUntil: "load" });
+      } catch (error) {
+        const cleaned = await stopKeeper(keeper.pid, CONTROL_FILE).catch(() => false);
+        if (!cleaned) throw new Error(`${error.message}; keeper cleanup failed`, { cause: error });
+        throw error;
+      } finally {
+        await browser?.close().catch(() => {});
       }
       writeFileSync(
         STATE_FILE,
-        JSON.stringify({ endpoint: ENDPOINT, url, keeperPid: keeper.pid }, null, 2),
+        JSON.stringify(
+          {
+            endpoint: ENDPOINT,
+            url,
+            keeperPid: keeper.pid,
+            controlFile: CONTROL_FILE,
+            evidenceDir,
+          },
+          null,
+          2,
+        ),
       );
       console.log(`pw-jqp: Edge up at ${ENDPOINT}, keeper pid ${keeper.pid}, page ${url}`);
       break;
     }
     case "stop": {
       const state = loadState();
-      try {
-        const browser = await chromium.connectOverCDP(state.endpoint);
-        await browser.close();
-      } catch {
-        // Browser may already be gone; still kill the keeper.
-      }
-      try {
-        process.kill(state.keeperPid, "SIGTERM");
-      } catch {
-        // Keeper may already be gone.
-      }
+      if (!(await stopKeeper(state.keeperPid, state.controlFile ?? CONTROL_FILE)))
+        fail("browser did not stop within 15s");
       console.log("pw-jqp: stopped");
       break;
     }
@@ -151,6 +215,12 @@ const main = async () => {
       await browser.close();
       break;
     }
+    case "wait": {
+      const { browser, page } = await connect();
+      await page.waitForFunction(args.join(" "), undefined, { timeout: 10000 });
+      await browser.close();
+      break;
+    }
     case "shot": {
       const { browser, page } = await connect();
       await page.screenshot({ path: args[0], fullPage: true });
@@ -164,16 +234,20 @@ const main = async () => {
       break;
     }
     case "eval": {
-      const { browser, page } = await connect();
-      const run = new Function("page", `return (async () => { ${args.join(" ")} })()`);
-      const result = await run(page);
+      const { browser, page, state } = await connect();
+      const run = new Function(
+        "page",
+        "evidenceDir",
+        `return (async () => { ${args.join(" ")} })()`,
+      );
+      const result = await run(page, state.evidenceDir);
       if (result !== undefined) console.log(JSON.stringify(result, null, 2));
       await browser.close();
       break;
     }
     default:
       fail(
-        `unknown command "${command}". Commands: launch, stop, open, click, clickrow, fill, press, text, shot, aria, eval`,
+        `unknown command "${command}". Commands: launch, stop, open, click, clickrow, fill, press, text, wait, shot, aria, eval`,
       );
   }
 };

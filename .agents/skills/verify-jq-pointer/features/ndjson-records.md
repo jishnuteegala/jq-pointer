@@ -7,7 +7,7 @@ NDJSON records lets a user paste multi-line JSON, see it recognised as NDJSON, a
 - `ndjson-detect` recognises input with at least two non-empty lines and at least two parseable records, ~90% parseable, that is not valid JSON as a whole.
 - `ndjson-nav` shows `Record N/M (line L)` and steps between records.
 - `ndjson-errors` reports `Line L` notes for lines that failed to parse.
-- `ndjson-selection` clears clicks and resets the path when the record changes - it also clears the highlight filter input and remounts the tree, collapsing all expansion.
+- `ndjson-selection` clears clicks and resets the path when the record changes - it also clears the highlight filter input and remounts the tree, collapsing user expansion back to the initial state.
 
 ## How to get to it (user POV)
 
@@ -39,7 +39,7 @@ not json {
 - **Step forward.** `node "$HELPER" click 'role=button[name="Next record"]'` - the output reads `Record 2/9 (line 2)` and the tree re-renders the second record's `items` (two elements, not one).
 - **Line vs record index.** Click `Next record` again - `Record 3/9 (line 4)`: the line number skips the failed line 3 while the record index counts only parsed records.
 - **Step back.** `node "$HELPER" click 'role=button[name="Previous record"]'` - returns to `Record 2/9 (line 2)` with both nav buttons enabled.
-- **Selection reset.** On any record, build a path (on record 3 click `meta`; on record 2 expand `items`, expand `[0]`, `clickrow name 0`), then press `Next record` - chips and `.path-output` clear back to the empty prompt.
+- **Selection reset.** On any record, build a path (on record 3 click `meta`; on record 2 expand `items`, expand `[0]`, `node "$HELPER" clickrow name 0`), then press `Next record` - chips and `.path-output` clear back to the empty prompt.
 - **Whole-JSON exclusion.** Filling `[{"a":1},{"a":2}]` (valid JSON) must NOT show the record nav; the tree renders a two-element array instead.
 - **Proof.** `node "$HELPER" text 'section[aria-label="NDJSON records"]' >> "$EVIDENCE_DIR/proof.txt"` after each step, plus `shot`/`aria` artifacts at `Record 2/9`.
 
