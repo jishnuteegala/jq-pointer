@@ -33,7 +33,7 @@
     "oxfmt": "0.85.0",
     "oxlint": "1.93.0",
     "typescript": "7.0.2",
-    "vite": "^6.4.6",
+    "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^4.1.12"
   },
